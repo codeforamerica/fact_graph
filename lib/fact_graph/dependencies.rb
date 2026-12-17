@@ -1,9 +1,7 @@
 module FactGraph
-  # The dependencies a resolver receives. Every dependency is available grouped by module
-  #   ({module_name => {fact_name => value}}). A fact name declared from only one module can also be read
-  #   directly ({fact_name => value}). A name declared from more than one module is ambiguous: reading it
-  #   directly raises, so it must be read through its module. Iterating, or matching with `**rest`, sees both
-  #   the module hashes and the directly readable names.
+  # The dependencies a resolver receives, grouped by module ({module_name => {fact_name => value}}). A name
+  #   declared from only one module can also be read directly ({fact_name => value}); reading a name declared
+  #   from more than one module directly raises AmbiguousDependencyError.
   class Dependencies < Hash
     def initialize(by_module)
       super()
