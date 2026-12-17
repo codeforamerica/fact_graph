@@ -371,11 +371,20 @@ RSpec.describe FactGraph::Fact do
         expect { results }.to raise_error(FactGraph::AmbiguousDependencyError, /:dob is a dependency from modules :household, :primary/)
       end
 
-      context "with []" do
-        let(:resolver) { proc { data[:dependencies][:dob] } }
+      [
+        proc { data[:dependencies][:dob] },
+        proc { data[:dependencies].fetch(:dob) },
+        proc { data.dig(:dependencies, :dob) },
+        proc { data[:dependencies].key?(:dob) },
+        proc { data[:dependencies].values_at(:dob) },
+        proc { data[:dependencies].slice(:dob) }
+      ].each.with_index do |reader, index|
+        context "with reader #{index}" do
+          let(:resolver) { reader }
 
-        it "raises" do
-          expect { results }.to raise_error(FactGraph::AmbiguousDependencyError)
+          it "raises" do
+            expect { results }.to raise_error(FactGraph::AmbiguousDependencyError)
+          end
         end
       end
     end
@@ -431,6 +440,30 @@ RSpec.describe FactGraph::Fact do
     it "raises when the fact is prepared" do
       expect { FactGraph::Evaluator.evaluate({}, graph_class:) }
         .to raise_error(/depends on a fact and a module both named :primary/)
+    end
+
+    context "when that fact name is also declared from another module" do
+      before do
+        graph_class.class_eval do
+          in_module :other do
+            constant(:primary) { true }
+          end
+
+          in_module :household do
+            fact :clashing do
+              dependency :primary
+              dependency :primary, from: :other
+              dependency :dob, from: :primary
+              proc { true }
+            end
+          end
+        end
+      end
+
+      it "raises when the fact is prepared" do
+        expect { FactGraph::Evaluator.evaluate({}, graph_class:) }
+          .to raise_error(/depends on a fact and a module both named :primary/)
+      end
     end
   end
 end

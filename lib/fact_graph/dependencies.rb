@@ -2,7 +2,8 @@ module FactGraph
   # The dependencies a resolver receives. Every dependency is available grouped by module
   #   ({module_name => {fact_name => value}}). A fact name declared from only one module can also be read
   #   directly ({fact_name => value}). A name declared from more than one module is ambiguous: reading it
-  #   directly raises, so it must be read through its module.
+  #   directly raises, so it must be read through its module. Iterating, or matching with `**rest`, sees both
+  #   the module hashes and the directly readable names.
   class Dependencies < Hash
     def initialize(by_module)
       super()
@@ -19,19 +20,18 @@ module FactGraph
       end
     end
 
-    def [](key)
-      check_unambiguous!(key)
-      super
+    [:[], :fetch, :dig, :key?, :has_key?, :include?, :member?].each do |method_name|
+      define_method(method_name) do |key, *args, &block|
+        check_unambiguous!(key)
+        super(key, *args, &block)
+      end
     end
 
-    def fetch(key, ...)
-      check_unambiguous!(key)
-      super
-    end
-
-    def dig(key, ...)
-      check_unambiguous!(key)
-      super
+    [:values_at, :fetch_values, :slice].each do |method_name|
+      define_method(method_name) do |*keys, &block|
+        keys.each { check_unambiguous!(it) }
+        super(*keys, &block)
+      end
     end
 
     def deconstruct_keys(keys)

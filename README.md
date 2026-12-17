@@ -145,7 +145,7 @@ in_module :dependents do
 end
 ```
 
-A name declared from only one module, like `tax_year` above, can be read either way. A name declared from more than one module, like `dob`, must be read through its module: reading it directly raises `FactGraph::AmbiguousDependencyError`. A fact can't depend on both a fact and a module with the same name; preparing it raises.
+A name declared from only one module, like `tax_year` above, can be read either way. A name declared from more than one module, like `dob`, must be read through its module: reading it directly raises `FactGraph::AmbiguousDependencyError`. A fact can't depend on both a fact and a module with the same name; preparing it raises. Iterating `data[:dependencies]`, or matching it with `**rest`, sees both the module hashes and the directly readable names.
 
 ### Entity facts
 

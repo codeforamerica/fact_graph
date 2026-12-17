@@ -26,10 +26,8 @@ class FactGraph::Fact
             "(exactly one `input`, no `dependency`, no `proc`)."
     end
 
-    # A dependency name declared from only one module can be read directly, so it can't share a name with a
-    #   module that dependencies are also grouped under.
-    unique_fact_names = @dependencies.values.flatten.tally.select { |_fact_name, count| count == 1 }.keys
-    clashing_names = unique_fact_names & @dependencies.keys
+    # Dependency names and the modules they're grouped under share one hash, so they can't share a name.
+    clashing_names = @dependencies.values.flatten.uniq & @dependencies.keys
     if clashing_names.any?
       raise "Fact :#{@module_name}/:#{@name} depends on a fact and a module both named " \
             "#{clashing_names.map { ":#{it}" }.join(", ")}, so the dependency name is ambiguous."
