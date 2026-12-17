@@ -69,6 +69,27 @@ RSpec.describe FactGraph::Evaluator do
     end
   end
 
+  context "on a graph with per-entity facts" do
+    before do
+      load "spec/fixtures/entities.rb"
+    end
+
+    it "finds per-entity facts that use an input" do
+      results = described_class.facts_using_input([:income], graph_class: ApplicantFacts)
+      expect(results.map(&:name)).to eq [:income]
+    end
+
+    it "finds per-entity and aggregate facts with a dependency" do
+      results = described_class.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts)
+      expect(results.map(&:name)).to contain_exactly(:eligible, :total_applicant_income)
+    end
+
+    it "only searches the modules in module_filter" do
+      results = described_class.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts, module_filter: [:other])
+      expect(results).to eq []
+    end
+  end
+
   describe "#facts_with_dependency" do
     let(:results) { described_class.facts_with_dependency(query_dependency_module_name, query_dependency_fact_name, graph_class: MathGraph) }
 
