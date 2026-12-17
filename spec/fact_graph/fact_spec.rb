@@ -350,5 +350,87 @@ RSpec.describe FactGraph::Fact do
         fact_dependency_unmet: {secondary: [:dob]}
       )
     end
+
+    context "when the resolver reads a name declared from more than one module directly" do
+      let(:resolver) { proc { data in dependencies: {dob:} } }
+
+      before do
+        resolver = self.resolver
+        graph_class.class_eval do
+          in_module :household do
+            fact :reads_dob_directly do
+              dependency :dob
+              dependency :dob, from: :primary
+              resolver
+            end
+          end
+        end
+      end
+
+      it "raises naming the modules to read it through" do
+        expect { results }.to raise_error(FactGraph::AmbiguousDependencyError, /:dob is a dependency from modules :household, :primary/)
+      end
+
+      context "with []" do
+        let(:resolver) { proc { data[:dependencies][:dob] } }
+
+        it "raises" do
+          expect { results }.to raise_error(FactGraph::AmbiguousDependencyError)
+        end
+      end
+    end
+  end
+
+  describe "dependencies on facts with names unique among the fact's dependencies" do
+    let(:graph_class) do
+      Class.new(FactGraph::Graph) do
+        in_module :filing_context do
+          constant(:tax_year) { 2025 }
+        end
+
+        in_module :filer do
+          constant(:year_of_birth) { 1990 }
+
+          fact :age do
+            dependency :tax_year, from: :filing_context
+            dependency :year_of_birth
+
+            proc do
+              data in dependencies: {tax_year:, filer: {year_of_birth:}}
+              tax_year - year_of_birth
+            end
+          end
+        end
+      end
+    end
+
+    it "can be read directly or through their module" do
+      expect(FactGraph::Evaluator.evaluate({}, graph_class:)[:filer][:age]).to eq 35
+    end
+  end
+
+  describe "a dependency named the same as a module it also depends on" do
+    let(:graph_class) do
+      Class.new(FactGraph::Graph) do
+        in_module :primary do
+          constant(:dob) { Date.new(1980, 1, 1) }
+        end
+
+        in_module :household do
+          constant(:primary) { true }
+
+          fact :clashing do
+            dependency :primary
+            dependency :dob, from: :primary
+            proc { true }
+          end
+        end
+      end
+    end
+
+    it "raises when the fact is prepared" do
+      expect { FactGraph::Evaluator.evaluate({}, graph_class:) }
+        .to raise_error(/depends on a fact and a module both named :primary/)
+    end
   end
 end

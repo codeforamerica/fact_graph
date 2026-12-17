@@ -27,7 +27,7 @@ FactGraph is a Ruby gem for declarative fact computation with dependency resolut
 **Fact** (`lib/fact_graph/fact.rb`) - Individual fact definition containing:
 - `input :name do required(:name).value(...) end` - Declare required input with dry-schema validation (the `Dry::Schema.Params` wrapper is implicit)
 - `input :name, value: :type, predicate?: ...` - Block-less short form for simple validation; accepts a key path (`input [:a, :b], value: :integer`) which expands into nested `required(:a).hash { required(:b).value(...) }`
-- `dependency :fact_name, from: :module_name` - Declare dependency on another fact. The resolver receives dependencies grouped by module, own module included: `data[:dependencies] => { module_name => { fact_name => value } }`
+- `dependency :fact_name, from: :module_name` - Declare dependency on another fact. Resolvers read it as `data[:dependencies][:fact_name]` or `data[:dependencies][:module_name][:fact_name]` (`FactGraph::Dependencies`). A name declared from more than one module must use the module form; the direct form raises `AmbiguousDependencyError`
 - A resolver proc that computes the fact value using `data` (a DataContainer). If a fact has exactly one `input`, no `dependency`, and no `proc`, the resolver is synthesized as `proc { data.dig(:input, *keypath) }`. If a fact has inputs/dependencies but no callable resolver, `Fact#initialize` raises.
 
 **Input Validation** - Inputs use [Dry::Schema](https://dry-rb.org/gems/dry-schema/) for validation. Common types:
@@ -71,7 +71,7 @@ fact :eligible_count do
   dependency :member_eligible  # Gets { 0 => true, 1 => false, ... }
 
   proc do
-    results = data[:dependencies][:my_module][:member_eligible]
+    results = data[:dependencies][:member_eligible]
     results.values.count { |v| v == true }
   end
 end
@@ -117,7 +117,7 @@ Sibling contexts (e.g. tax years) should each subclass a shared base rather than
 **Pattern Matching** - Resolver procs use Ruby pattern matching to destructure data:
 ```ruby
 proc do
-  data in input: { field: }, dependencies: { my_module: { other_fact: } }
+  data in input: { field: }, dependencies: { other_fact: }
   # compute result
 end
 ```
@@ -130,7 +130,7 @@ fact :early_eligibility_check, allow_unmet_dependencies: true do
   dependency :age
 
   proc do
-    data in dependencies: { my_module: { income:, age: } }
+    data in dependencies: { income:, age: }
 
     # Check if dependencies are error hashes (missing/invalid input)
     income_error = income in { fact_bad_inputs:, fact_dependency_unmet: }

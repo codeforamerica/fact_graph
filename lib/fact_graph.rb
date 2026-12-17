@@ -5,6 +5,7 @@ require "active_support/core_ext/object/blank"
 require "active_support/core_ext/class/attribute"
 
 require_relative "fact_graph/data_container"
+require_relative "fact_graph/dependencies"
 require_relative "fact_graph/evaluator"
 require_relative "fact_graph/error"
 require_relative "fact_graph/fact"
@@ -20,6 +21,9 @@ module FactGraph
   # Raised when a fact is defined on a graph that already has subclasses, which
   # wouldn't see it. Graphs are meant to be fully defined at class load time.
   class FactDefinitionsLockedError < StandardError; end
+
+  # Raised when a resolver reads a dependency name directly that it declared from more than one module.
+  class AmbiguousDependencyError < StandardError; end
 
   # A graph is a class whose facts (its own plus those it inherits) are
   # evaluated together. Compose graphs by including fact mixins and by

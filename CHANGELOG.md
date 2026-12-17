@@ -2,6 +2,6 @@
 
 ## Unreleased
 
-### Breaking
+### Added
 
-- Resolvers receive `data[:dependencies]` grouped by module: `{ module_name => { fact_name => value } }`, including dependencies from the fact's own module. Facts with the same name in different modules no longer overwrite each other. Update resolvers from `data in dependencies: { tax_year: }` to `data in dependencies: { filing_context: { tax_year: } }`.
+- Resolvers can read dependencies through their module: `data in dependencies: { primary: { dob: } }`. A fact can now depend on facts with the same name in different modules, which previously overwrote each other. Reading such a name directly raises `FactGraph::AmbiguousDependencyError`. Reading a uniquely named dependency directly works as before.
