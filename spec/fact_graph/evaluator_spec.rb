@@ -85,8 +85,15 @@ RSpec.describe FactGraph::Evaluator do
     end
 
     it "only searches the modules in module_filter" do
-      results = described_class.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts, module_filter: [:other])
-      expect(results).to eq []
+      using_input = described_class.facts_using_input([:income], graph_class: ApplicantFacts, module_filter: [:other])
+      with_dependency = described_class.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts, module_filter: [:other])
+      expect(using_input).to eq []
+      expect(with_dependency).to eq []
+    end
+
+    it "finds the leaf facts that depend on an input" do
+      results = described_class.leaf_facts_depending_on_input([:income], graph_class: ApplicantFacts)
+      expect(results.map(&:name)).to contain_exactly(:total_applicant_income, :num_eligible_applicants)
     end
   end
 
