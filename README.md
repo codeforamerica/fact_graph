@@ -128,6 +128,20 @@ end
 
 If `from:` is omitted, the dependency is assumed to be in the same module. Dependencies resolve only within the graph being evaluated.
 
+A fact's dependencies are keyed by name alone, so two with the same name (e.g. `:dob` from two modules) can't both be declared; doing so raises. Use `as:` to give one a different local name:
+
+```ruby
+fact :age_gap do
+  dependency :age
+  dependency :age, from: :parent, as: :parent_age
+
+  proc do
+    data in dependencies: { age:, parent_age: }
+    parent_age - age
+  end
+end
+```
+
 ### Entity facts
 
 Use `per_entity:` to evaluate a fact once per entity in a collection. Inputs for entity facts also carry `per_entity: true`:

@@ -27,23 +27,26 @@ class FactGraph::Fact
     end
   end
 
-  def dependency(fact, from: nil)
-    dependencies[fact] = from || module_name
+  def dependency(fact, from: nil, as: nil)
+    local_name = as || fact
+    raise "Fact :#{module_name}/:#{name} declares dependency :#{local_name} twice; use `as:` to rename one" if dependencies.key?(local_name)
+
+    dependencies[local_name] = {fact_name: fact, module_name: from || module_name}
     nil
   end
 
   def dependency_facts
-    dependencies.each_with_object({}) do |values, result_hash|
-      dependency_fact_name, dependency_module_name = values
+    dependencies.each_with_object({}) do |(local_name, source), result_hash|
+      source in {fact_name: dependency_fact_name, module_name: dependency_module_name}
       dependency_module = graph[dependency_module_name]
       raise "#{name}: while trying to evaluate dependency #{dependency_fact_name}, could not find module #{dependency_module_name}" if dependency_module.nil?
       dependency_fact = dependency_module[dependency_fact_name]
       raise "#{name}: could not find dependency #{dependency_fact_name} in module #{dependency_module_name}" if dependency_fact.nil?
 
       if dependency_fact.is_a? FactGraph::Fact
-        result_hash[dependency_fact_name] = dependency_fact
+        result_hash[local_name] = dependency_fact
       elsif dependency_fact.is_a? Hash
-        result_hash[dependency_fact_name] = if per_entity
+        result_hash[local_name] = if per_entity
           # Take only the fact corresponding to our entity ID as the dependency
           dependency_fact[entity_id]
         else
@@ -176,8 +179,8 @@ class FactGraph::Fact
 
     data.data[:dependencies].each do |key, dependency|
       if dependency.is_a? FactGraph::Error
-        bad_module = dependency_facts[key].module_name
-        errors.fact_dependency_unmet[bad_module] << key
+        dependencies[key] => {fact_name:, module_name: bad_module}
+        errors.fact_dependency_unmet[bad_module] << fact_name
       end
     end
 

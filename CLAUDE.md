@@ -27,7 +27,7 @@ FactGraph is a Ruby gem for declarative fact computation with dependency resolut
 **Fact** (`lib/fact_graph/fact.rb`) - Individual fact definition containing:
 - `input :name do required(:name).value(...) end` - Declare required input with dry-schema validation (the `Dry::Schema.Params` wrapper is implicit)
 - `input :name, value: :type, predicate?: ...` - Block-less short form for simple validation; accepts a key path (`input [:a, :b], value: :integer`) which expands into nested `required(:a).hash { required(:b).value(...) }`
-- `dependency :fact_name, from: :module_name` - Declare dependency on another fact
+- `dependency :fact_name, from: :module_name, as: :local_name` - Declare dependency on another fact; `as:` renames it in `data[:dependencies]` (declaring the same local name twice raises)
 - A resolver proc that computes the fact value using `data` (a DataContainer). If a fact has exactly one `input`, no `dependency`, and no `proc`, the resolver is synthesized as `proc { data.dig(:input, *keypath) }`. If a fact has inputs/dependencies but no callable resolver, `Fact#initialize` raises.
 
 **Input Validation** - Inputs use [Dry::Schema](https://dry-rb.org/gems/dry-schema/) for validation. Common types:

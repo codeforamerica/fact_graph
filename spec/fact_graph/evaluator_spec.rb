@@ -70,6 +70,28 @@ RSpec.describe FactGraph::Evaluator do
   end
 
   describe "#facts_with_dependency" do
+    context "when the dependency is declared under an alias" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :source do
+            constant(:value) { 1 }
+          end
+
+          in_module :consumer do
+            fact :aliased do
+              dependency :value, from: :source, as: :source_value
+              proc { data[:dependencies][:source_value] }
+            end
+          end
+        end
+      end
+
+      it "finds the fact by the dependency's real name" do
+        results = described_class.facts_with_dependency(:source, :value, graph_class:)
+        expect(results.map(&:name)).to eq [:aliased]
+      end
+    end
+
     let(:results) { described_class.facts_with_dependency(query_dependency_module_name, query_dependency_fact_name, graph_class: MathGraph) }
 
     context "when you query for a nonexistent module" do

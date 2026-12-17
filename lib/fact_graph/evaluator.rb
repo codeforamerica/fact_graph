@@ -64,7 +64,7 @@ class FactGraph::Evaluator
       graph = graph_class.prepare_fact_objects(module_filter)
       graph.flat_map do |_, facts|
         facts.select do |_, fact|
-          fact.dependencies[query_fact_name] == query_module_name
+          fact.dependencies.value?({fact_name: query_fact_name, module_name: query_module_name})
         end.values
       end
     end

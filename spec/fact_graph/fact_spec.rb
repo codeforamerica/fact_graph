@@ -261,6 +261,59 @@ RSpec.describe FactGraph::Fact do
     end
   end
 
+  describe "dependency aliases" do
+    let(:graph_class) do
+      Class.new(FactGraph::Graph) do
+        in_module :parent do
+          fact :age do
+            input [:parent, :age], value: :integer
+          end
+        end
+
+        in_module :child do
+          fact :age do
+            input [:child, :age], value: :integer
+          end
+
+          fact :age_gap do
+            dependency :age
+            dependency :age, from: :parent, as: :parent_age
+
+            proc do
+              data in dependencies: {age:, parent_age:}
+              parent_age - age
+            end
+          end
+        end
+      end
+    end
+
+    it "exposes the dependency under its alias" do
+      results = FactGraph::Evaluator.evaluate({parent: {age: 40}, child: {age: 10}}, graph_class:)
+      expect(results[:child][:age_gap]).to eq 30
+    end
+
+    it "reports an unmet aliased dependency under its own module and name" do
+      results = FactGraph::Evaluator.evaluate({child: {age: 10}}, graph_class:)
+      expect(results[:child][:age_gap].fact_dependency_unmet).to eq({parent: [:age]})
+    end
+
+    it "raises when two dependencies share a name" do
+      graph_class.class_eval do
+        in_module :child do
+          fact :clash do
+            dependency :age
+            dependency :age, from: :parent
+
+            proc { true }
+          end
+        end
+      end
+      expect { graph_class.prepare_fact_objects({}) }
+        .to raise_error(/:child\/:clash declares dependency :age twice/)
+    end
+  end
+
   describe "short-form input with no value predicates" do
     let(:graph_class) { Class.new(FactGraph::Graph) }
 
