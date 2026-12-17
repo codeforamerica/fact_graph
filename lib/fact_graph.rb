@@ -43,7 +43,7 @@ module FactGraph
 
       def fact(name, **kwargs, &def_proc)
         raise FactDefinitionsLockedError, "can't define #{module_name}/#{name} on #{self}: it already has subclasses" if subclasses.present?
-        self.fact_definitions = fact_definitions.merge({[module_name, name] => {module_name:, name:, def_proc:, **kwargs}}).freeze
+        self.fact_definitions = fact_definitions.merge({[module_name, name] => {module_name:, name:, def_proc:, **kwargs}.freeze}).freeze
       end
       alias_method :constant, :fact
 
@@ -75,8 +75,7 @@ module FactGraph
           if fact_kwargs.key? :per_entity
             graph[module_name][name] = {}
             entity_ids(input, fact_kwargs[:per_entity]).each do |entity_id|
-              fact_kwargs[:entity_id] = entity_id
-              fact = FactGraph::Fact.new(graph:, **fact_kwargs)
+              fact = FactGraph::Fact.new(graph:, **fact_kwargs, entity_id:)
               graph[module_name][name][entity_id] = fact
             end
           else

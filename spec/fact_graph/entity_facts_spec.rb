@@ -53,6 +53,11 @@ RSpec.describe "Entity Facts" do
         expect(ApplicantFacts.entity_map(input)).to eq({applicants: [0, 1]})
       end
     end
+
+    it "leaves the graph's fact definitions unchanged" do
+      results
+      expect(ApplicantFacts.graph_registry).to all(satisfy { |fact_kwargs| !fact_kwargs.key?(:entity_id) })
+    end
   end
 
   context "with incomplete entities in input that can all still have eligibility evaluated" do
