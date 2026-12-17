@@ -27,30 +27,31 @@ class FactGraph::Fact
     end
   end
 
+  # Dependencies are grouped by module ({module_name => [fact_name, ...]}), so facts with the same name in
+  #   different modules don't collide.
   def dependency(fact, from: nil)
-    dependencies[fact] = from || module_name
+    facts_in_module = (dependencies[from || module_name] ||= [])
+    facts_in_module << fact unless facts_in_module.include?(fact)
     nil
   end
 
   def dependency_facts
-    dependencies.each_with_object({}) do |values, result_hash|
-      dependency_fact_name, dependency_module_name = values
+    dependencies.to_h do |dependency_module_name, dependency_fact_names|
       dependency_module = graph[dependency_module_name]
-      raise "#{name}: while trying to evaluate dependency #{dependency_fact_name}, could not find module #{dependency_module_name}" if dependency_module.nil?
-      dependency_fact = dependency_module[dependency_fact_name]
-      raise "#{name}: could not find dependency #{dependency_fact_name} in module #{dependency_module_name}" if dependency_fact.nil?
+      facts = dependency_fact_names.to_h do |dependency_fact_name|
+        raise "#{name}: while trying to evaluate dependency #{dependency_fact_name}, could not find module #{dependency_module_name}" if dependency_module.nil?
+        dependency_fact = dependency_module[dependency_fact_name]
+        raise "#{name}: could not find dependency #{dependency_fact_name} in module #{dependency_module_name}" if dependency_fact.nil?
 
-      if dependency_fact.is_a? FactGraph::Fact
-        result_hash[dependency_fact_name] = dependency_fact
-      elsif dependency_fact.is_a? Hash
-        result_hash[dependency_fact_name] = if per_entity
+        if dependency_fact.is_a?(Hash) && per_entity
           # Take only the fact corresponding to our entity ID as the dependency
-          dependency_fact[entity_id]
+          [dependency_fact_name, dependency_fact[entity_id]]
         else
-          # Take the whole hash of {entity IDs => facts} as the dependency
-          dependency_fact
+          # A single fact, or the whole hash of {entity IDs => facts}
+          [dependency_fact_name, dependency_fact]
         end
       end
+      [dependency_module_name, facts]
     end
   end
 
@@ -152,19 +153,20 @@ class FactGraph::Fact
       return resolver
     end
 
-    evaluated_dependencies = dependency_facts.transform_values do |dependency|
-      if dependency.is_a? FactGraph::Fact
-        dependency.call(input, results)
-      elsif dependency.is_a? Hash
-        dependency
-          .transform_values { |fact| fact.call(input, results) }
-          .reject { |_entity_id, result| result.is_a? FactGraph::Error }
+    evaluated_dependencies = dependency_facts.transform_values do |facts|
+      facts.transform_values do |dependency|
+        if dependency.is_a? FactGraph::Fact
+          dependency.call(input, results)
+        elsif dependency.is_a? Hash
+          dependency
+            .transform_values { |fact| fact.call(input, results) }
+            .reject { |_entity_id, result| result.is_a? FactGraph::Error }
+        end
       end
     end
 
     data = FactGraph::DataContainer.new(
       {
-        # TODO: Should dependencies be in module hashes to allow fact name collisions across modules?
         dependencies: evaluated_dependencies,
         input: filter_input(input)
       }
@@ -174,10 +176,9 @@ class FactGraph::Fact
 
     validate_input(data.data[:input], errors)
 
-    data.data[:dependencies].each do |key, dependency|
-      if dependency.is_a? FactGraph::Error
-        bad_module = dependency_facts[key].module_name
-        errors.fact_dependency_unmet[bad_module] << key
+    data.data[:dependencies].each do |dependency_module_name, dependencies_in_module|
+      dependencies_in_module.each do |dependency_fact_name, dependency|
+        errors.fact_dependency_unmet[dependency_module_name] << dependency_fact_name if dependency.is_a? FactGraph::Error
       end
     end
 
