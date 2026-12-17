@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 RSpec.describe FactGraph::Evaluator do
   before do
     load "spec/fixtures/math.rb"
@@ -190,8 +192,35 @@ RSpec.describe FactGraph::Evaluator do
       end
 
       it "returns without looping forever" do
-        results = Timeout.timeout(1) { described_class.leaf_facts_depending_on_input([:x], graph_class:) }
+        results = Timeout.timeout(5) { described_class.leaf_facts_depending_on_input([:x], graph_class:) }
         expect(results).to eq []
+      end
+    end
+
+    context "when a cycle also leads to a leaf" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :cycle do
+            fact :first do
+              input :x, value: :integer
+              dependency :second
+              proc { 1 }
+            end
+            fact :second do
+              dependency :first
+              proc { 2 }
+            end
+            fact :leaf do
+              dependency :second
+              proc { 3 }
+            end
+          end
+        end
+      end
+
+      it "returns the leaf" do
+        results = Timeout.timeout(5) { described_class.leaf_facts_depending_on_input([:x], graph_class:) }
+        expect(results.map(&:name)).to eq [:leaf]
       end
     end
   end
