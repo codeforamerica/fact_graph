@@ -56,7 +56,11 @@ RSpec.describe "Entity Facts" do
 
     it "leaves the graph's fact definitions unchanged" do
       results
-      expect(ApplicantFacts.graph_registry).to all(satisfy { |fact_kwargs| !fact_kwargs.key?(:entity_id) })
+      expect(ApplicantFacts.graph_registry.flat_map(&:keys)).not_to include(:entity_id)
+    end
+
+    it "freezes each fact definition" do
+      expect { ApplicantFacts.graph_registry.first[:entity_id] = 1 }.to raise_error(FrozenError)
     end
   end
 
