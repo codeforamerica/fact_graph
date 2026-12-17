@@ -298,6 +298,63 @@ RSpec.describe FactGraph::Fact do
       expect(results[:child][:age_gap].fact_dependency_unmet).to eq({parent: [:age]})
     end
 
+    it "reports a fact aliased twice once" do
+      graph_class.class_eval do
+        in_module :child do
+          fact :both_parent_ages, allow_unmet_dependencies: true do
+            dependency :age, from: :parent, as: :first_parent_age
+            dependency :age, from: :parent, as: :second_parent_age
+
+            proc { data_errors }
+          end
+        end
+      end
+      results = FactGraph::Evaluator.evaluate({child: {age: 10}}, graph_class:)
+      expect(results[:child][:both_parent_ages].fact_dependency_unmet).to eq({parent: [:age]})
+    end
+
+    context "on a per-entity fact that allows unmet dependencies" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :parent do
+            fact :age do
+              input [:parent, :age], value: :integer
+            end
+          end
+
+          in_module :kids do
+            fact :age, per_entity: :kids do
+              input :age, per_entity: true, value: :integer
+            end
+
+            fact :younger_than_parent, per_entity: :kids, allow_unmet_dependencies: true do
+              dependency :age
+              dependency :age, from: :parent, as: :parent_age
+
+              proc do
+                case data[:dependencies]
+                in parent_age: FactGraph::Error
+                  data_errors
+                in {age:, parent_age:}
+                  age < parent_age
+                end
+              end
+            end
+          end
+        end
+      end
+
+      it "resolves each entity against the aliased dependency" do
+        results = FactGraph::Evaluator.evaluate({parent: {age: 40}, kids: [{age: 10}, {age: 50}]}, graph_class:)
+        expect(results[:kids][:younger_than_parent]).to eq({0 => true, 1 => false})
+      end
+
+      it "reports the unmet aliased dependency under its own module and name" do
+        results = FactGraph::Evaluator.evaluate({kids: [{age: 10}]}, graph_class:)
+        expect(results[:kids][:younger_than_parent][0].fact_dependency_unmet).to eq({parent: [:age]})
+      end
+    end
+
     it "raises when two dependencies share a name" do
       graph_class.class_eval do
         in_module :child do
@@ -310,7 +367,7 @@ RSpec.describe FactGraph::Fact do
         end
       end
       expect { graph_class.prepare_fact_objects({}) }
-        .to raise_error(/:child\/:clash declares dependency :age twice/)
+        .to raise_error(/:child\/:clash declares dependency name :age twice/)
     end
   end
 

@@ -128,7 +128,7 @@ end
 
 If `from:` is omitted, the dependency is assumed to be in the same module. Dependencies resolve only within the graph being evaluated.
 
-A fact can't declare two dependencies with the same name, even from different modules (e.g. `:dob` from `:primary` and from `:dependents`). Building the graph raises a `RuntimeError`: ``Fact :child/:age_gap declares dependency :age twice; use `as:` to rename one``. Use `as:` to give one a different local name:
+A fact can't declare two dependencies with the same name, even from different modules (e.g. `:dob` from `:primary` and from `:dependents`). Building the graph raises a `RuntimeError`: ``Fact :child/:age_gap declares dependency name :age twice; use `as:` to rename one``. Use `as:` to give one a different local name:
 
 ```ruby
 fact :age_gap do

@@ -90,6 +90,11 @@ RSpec.describe FactGraph::Evaluator do
         results = described_class.facts_with_dependency(:source, :value, graph_class:)
         expect(results.map(&:name)).to eq [:aliased]
       end
+
+      it "does not find the fact by its alias" do
+        results = described_class.facts_with_dependency(:source, :source_value, graph_class:)
+        expect(results).to eq []
+      end
     end
 
     let(:results) { described_class.facts_with_dependency(query_dependency_module_name, query_dependency_fact_name, graph_class: MathGraph) }

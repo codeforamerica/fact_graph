@@ -29,7 +29,7 @@ class FactGraph::Fact
 
   def dependency(fact, from: nil, as: nil)
     local_name = as || fact
-    raise "Fact :#{module_name}/:#{name} declares dependency :#{local_name} twice; use `as:` to rename one" if dependencies.key?(local_name)
+    raise "Fact :#{module_name}/:#{name} declares dependency name :#{local_name} twice; use `as:` to rename one" if dependencies.key?(local_name)
 
     dependencies[local_name] = {fact_name: fact, module_name: from || module_name}
     nil
@@ -180,7 +180,8 @@ class FactGraph::Fact
     data.data[:dependencies].each do |key, dependency|
       if dependency.is_a? FactGraph::Error
         dependencies[key] => {fact_name:, module_name: bad_module}
-        errors.fact_dependency_unmet[bad_module] << fact_name
+        unmet_in_module = errors.fact_dependency_unmet[bad_module]
+        unmet_in_module << fact_name unless unmet_in_module.include?(fact_name)
       end
     end
 
