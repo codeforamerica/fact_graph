@@ -46,7 +46,7 @@ module CircleFacts
         dependency :squared_scale, from: :math_facts
 
         proc do
-          data in input: {circles:}, dependencies: {pi:, squared_scale:}
+          data in input: {circles:}, dependencies: {math_facts: {pi:, squared_scale:}}
           circles.map do |circle|
             circle in radius:
             pi * radius * radius * squared_scale
