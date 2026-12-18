@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 RSpec.describe FactGraph::Evaluator do
   before do
     load "spec/fixtures/math.rb"
@@ -139,6 +141,86 @@ RSpec.describe FactGraph::Evaluator do
         expect(results.count).to eq 1
         expect(results[0].module_name).to eq :circle_facts
         expect(results[0].name).to eq :areas
+      end
+    end
+
+    context "when two paths lead to the same leaf" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :diamond do
+            fact :top do
+              input :x, value: :integer
+            end
+            fact :left do
+              dependency :top
+              proc { 1 }
+            end
+            fact :right do
+              dependency :top
+              proc { 2 }
+            end
+            fact :bottom do
+              dependency :left
+              dependency :right
+              proc { 3 }
+            end
+          end
+        end
+      end
+
+      it "returns the leaf once" do
+        results = described_class.leaf_facts_depending_on_input([:x], graph_class:)
+        expect(results.map(&:name)).to eq [:bottom]
+      end
+    end
+
+    context "when the facts depending on an input form a cycle" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :cycle do
+            fact :first do
+              input :x, value: :integer
+              dependency :second
+              proc { 1 }
+            end
+            fact :second do
+              dependency :first
+              proc { 2 }
+            end
+          end
+        end
+      end
+
+      it "returns without looping forever" do
+        results = Timeout.timeout(5) { described_class.leaf_facts_depending_on_input([:x], graph_class:) }
+        expect(results).to eq []
+      end
+    end
+
+    context "when a cycle also leads to a leaf" do
+      let(:graph_class) do
+        Class.new(FactGraph::Graph) do
+          in_module :cycle do
+            fact :first do
+              input :x, value: :integer
+              dependency :second
+              proc { 1 }
+            end
+            fact :second do
+              dependency :first
+              proc { 2 }
+            end
+            fact :leaf do
+              dependency :second
+              proc { 3 }
+            end
+          end
+        end
+      end
+
+      it "returns the leaf" do
+        results = Timeout.timeout(5) { described_class.leaf_facts_depending_on_input([:x], graph_class:) }
+        expect(results.map(&:name)).to eq [:leaf]
       end
     end
   end

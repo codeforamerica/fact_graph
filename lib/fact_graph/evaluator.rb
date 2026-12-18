@@ -66,9 +66,12 @@ class FactGraph::Evaluator
     # consider marking facts used for output explicitly, rather than assuming (incorrectly) that leaf nodes = output
     def leaf_facts_depending_on_input(query_input, graph_class:)
       candidate_facts = facts_using_input(query_input, graph_class:)
-      leaf_facts = Set.new
+      leaf_facts = []
+      visited = Set.new
       while candidate_facts.count.positive?
         candidate_fact = candidate_facts.shift
+        next unless visited.add?([candidate_fact.module_name, candidate_fact.name])
+
         facts_depending_on_candidate = facts_with_dependency(candidate_fact.module_name, candidate_fact.name, graph_class:)
         if facts_depending_on_candidate.count.zero?
           leaf_facts << candidate_fact
@@ -76,7 +79,7 @@ class FactGraph::Evaluator
           candidate_facts.concat(facts_depending_on_candidate)
         end
       end
-      leaf_facts.to_a
+      leaf_facts
     end
 
     def input_errors(results)
