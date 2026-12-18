@@ -67,7 +67,7 @@ class MathFacts < FactGraph::Graph
 end
 ```
 
-The fact's proc receives a `data` hash with `:input` and `:dependencies` keys. Use Ruby's pattern-matching (`in`) to destructure it.
+The fact's proc receives a `data` hash with `:input` and `:dependencies` keys. `:dependencies` is grouped by module (`{ module_name => { fact_name => value } }`). Use Ruby's pattern-matching (`in`) to destructure it.
 
 ### Short-form input declarations
 
@@ -115,7 +115,7 @@ class MathFacts < FactGraph::Graph
       dependency :squared_scale, from: :math_facts
 
       proc do
-        data in input: { circles: }, dependencies: { pi:, squared_scale: }
+        data in input: { circles: }, dependencies: { math_facts: { pi:, squared_scale: } }
         circles.map do |circle|
           circle in radius:
           pi * radius * radius * squared_scale
@@ -127,6 +127,22 @@ end
 ```
 
 If `from:` is omitted, the dependency is assumed to be in the same module. Dependencies resolve only within the graph being evaluated.
+
+The resolver receives dependencies grouped by module, including those from its own module, so facts with the same name in different modules don't collide:
+
+```ruby
+in_module :dependents do
+  fact :younger_than_primary do
+    dependency :dob
+    dependency :dob, from: :primary
+
+    proc do
+      data in dependencies: { dependents: { dob: }, primary: { dob: primary_dob } }
+      dob > primary_dob
+    end
+  end
+end
+```
 
 ### Entity facts
 
@@ -151,7 +167,7 @@ fact :num_eligible_applicants do
   dependency :eligible
 
   proc do
-    data in dependencies: { eligible: }
+    data in dependencies: { applicant_facts: { eligible: } }
     eligible.values.count { |v| v == true }
   end
 end
@@ -167,7 +183,7 @@ fact :eligible, per_entity: :applicants, allow_unmet_dependencies: true do
   dependency :age
 
   proc do
-    data in dependencies: { income:, age: }
+    data in dependencies: { applicant_facts: { income:, age: } }
     if income.is_a?(Integer) && income < 100
       true
     elsif (income in { fact_bad_inputs:, fact_dependency_unmet: }) ||
@@ -276,7 +292,7 @@ module Filer
         dependency :year_of_birth
 
         proc do
-          data in { dependencies: { tax_year:, year_of_birth: } }
+          data in { dependencies: { filing_context: { tax_year: }, filer: { year_of_birth: } } }
           tax_year - year_of_birth
         end
       end

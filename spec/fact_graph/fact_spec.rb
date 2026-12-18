@@ -293,4 +293,62 @@ RSpec.describe FactGraph::Fact do
       )
     end
   end
+
+  describe "dependencies on facts with the same name in different modules" do
+    let(:graph_class) do
+      Class.new(FactGraph::Graph) do
+        in_module :primary do
+          fact :dob do
+            input :primary_dob, value: :date
+          end
+        end
+
+        in_module :secondary do
+          fact :dob do
+            input :secondary_dob, value: :date
+          end
+        end
+
+        in_module :household do
+          fact :dob do
+            input :dependent_dob, value: :date
+          end
+
+          fact :younger_than_both_filers, allow_unmet_dependencies: true do
+            dependency :dob
+            dependency :dob, from: :primary
+            dependency :dob, from: :secondary
+
+            proc do
+              case data[:dependencies]
+              in household: {dob: Date => dob}, primary: {dob: Date => primary_dob}, secondary: {dob: Date => secondary_dob}
+                dob > primary_dob && dob > secondary_dob
+              else
+                data_errors
+              end
+            end
+          end
+        end
+      end
+    end
+
+    let(:input) do
+      {primary_dob: Date.new(1980, 1, 1), secondary_dob: Date.new(1990, 1, 1), dependent_dob: Date.new(1985, 1, 1)}
+    end
+
+    let(:results) { FactGraph::Evaluator.evaluate(input, graph_class:) }
+
+    it "passes each one to the resolver under its own module" do
+      expect(results[:household][:younger_than_both_filers]).to eq false
+    end
+
+    it "reports an unmet dependency under the module it came from" do
+      input.delete(:secondary_dob)
+
+      expect(results[:household][:younger_than_both_filers]).to eq FactGraph::Error.new(
+        fact_bad_inputs: {},
+        fact_dependency_unmet: {secondary: [:dob]}
+      )
+    end
+  end
 end

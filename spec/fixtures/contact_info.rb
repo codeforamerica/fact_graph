@@ -35,7 +35,7 @@ class ContactInfo < FactGraph::Graph
           false
           # You might imagine that we are checking that the address actually
           # exists and can be mailed to
-          # in dependencies: {formatted_address: String}
+          # in dependencies: {contact_info: {formatted_address: String}}
         end
       end
     end
