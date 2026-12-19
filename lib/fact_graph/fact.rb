@@ -1,16 +1,15 @@
 require "dry/schema"
 
 class FactGraph::Fact
-  attr_accessor :name, :module_name, :resolver, :dependencies, :input_definitions, :graph, :per_entity, :entity_id, :allow_unmet_dependencies
+  attr_accessor :name, :module_name, :resolver, :dependencies, :input_definitions, :graph, :per_entity, :allow_unmet_dependencies
 
-  def initialize(name:, module_name:, graph:, def_proc:, per_entity: nil, entity_id: nil, allow_unmet_dependencies: false)
+  def initialize(name:, module_name:, graph:, def_proc:, per_entity: nil, allow_unmet_dependencies: false)
     @name = name
     @module_name = module_name
     @dependencies = {}
     @input_definitions = {}
     @graph = graph
     @per_entity = per_entity
-    @entity_id = entity_id
     @allow_unmet_dependencies = allow_unmet_dependencies
 
     @resolver = instance_eval(&def_proc)
@@ -43,15 +42,22 @@ class FactGraph::Fact
         dependency_fact = dependency_module[dependency_fact_name]
         raise "#{name}: could not find dependency #{dependency_fact_name} in module #{dependency_module_name}" if dependency_fact.nil?
 
-        if dependency_fact.is_a?(Hash) && per_entity
-          # Take only the fact corresponding to our entity ID as the dependency
-          [dependency_fact_name, dependency_fact[entity_id]]
-        else
-          # A single fact, or the whole hash of {entity IDs => facts}
-          [dependency_fact_name, dependency_fact]
-        end
+        [dependency_fact_name, dependency_fact]
       end
       [dependency_module_name, facts]
+    end
+  end
+
+  # A per-entity dependency resolves to {entity_id => value}. A per-entity fact takes its own entity's value;
+  #   any other fact takes the whole hash, minus entities whose value is an error.
+  def dependency_value(dependency_fact, input, results, entity_id)
+    value = dependency_fact.call(input, results)
+    return value unless dependency_fact.per_entity
+
+    if per_entity
+      value[entity_id]
+    else
+      value.reject { |_entity_id, result| result.is_a? FactGraph::Error }
     end
   end
 
@@ -102,13 +108,12 @@ class FactGraph::Fact
     end
   end
 
-  def filter_input(input)
+  def filter_input(input, entity_id)
     # Filter out unused inputs
     required_inputs = input.select { |input_name, _| input_definitions.key? input_name }
 
     # Pull inputs expected from individual entities
-    # TODO: We should enforce at initialization that both per_entity & entity_id are present if there are inputs with the per_entity key
-    if per_entity && entity_id
+    if per_entity
       inputs_from_entities = input_definitions.select do |_input_name, input_definition|
         input_definition[:per_entity] == true
       end
@@ -138,37 +143,40 @@ class FactGraph::Fact
     end
   end
 
+  # A per-entity fact resolves to {entity_id => value}, one entry per entity in the input.
   def call(input, results)
-    if per_entity
-      return results.dig(module_name, name, entity_id) if results.dig(module_name, name, entity_id)
-    elsif results.dig(module_name, name)
-      return results.dig(module_name, name)
-    end
+    # Check for a stored result rather than a truthy one, so facts that resolve to false are memoized too
+    return results[module_name][name] if results[module_name]&.key?(name)
 
     results[module_name] ||= {}
 
+    if per_entity
+      entity_ids = FactGraph::Graph.entity_ids(input, per_entity)
+      # With no entities there's nothing to store, so the fact is left out of the results
+      return {} if entity_ids.empty?
+
+      results[module_name][name] = entity_ids.to_h { |entity_id| [entity_id, resolve(input, results, entity_id)] }
+    else
+      results[module_name][name] = resolve(input, results, nil)
+    end
+  end
+
+  private
+
+  def resolve(input, results, entity_id)
     if !resolver.respond_to?(:call)
-      forbid_nil!(resolver)
-      results[module_name][name] = resolver
+      forbid_nil!(resolver, entity_id)
       return resolver
     end
 
     evaluated_dependencies = dependency_facts.transform_values do |facts|
-      facts.transform_values do |dependency|
-        if dependency.is_a? FactGraph::Fact
-          dependency.call(input, results)
-        elsif dependency.is_a? Hash
-          dependency
-            .transform_values { |fact| fact.call(input, results) }
-            .reject { |_entity_id, result| result.is_a? FactGraph::Error }
-        end
-      end
+      facts.transform_values { |dependency_fact| dependency_value(dependency_fact, input, results, entity_id) }
     end
 
     data = FactGraph::DataContainer.new(
       {
         dependencies: evaluated_dependencies,
-        input: filter_input(input)
+        input: filter_input(input, entity_id)
       }
     )
 
@@ -195,19 +203,11 @@ class FactGraph::Fact
     end
 
     value = resolved_errors || data.instance_exec(&resolver)
-    forbid_nil!(value)
-
-    if per_entity
-      results[module_name][name] ||= {}
-      results[module_name][name][entity_id] = value
-    else
-      results[module_name][name] = value
-    end
+    forbid_nil!(value, entity_id)
+    value
   end
 
-  private
-
-  def forbid_nil!(value)
+  def forbid_nil!(value, entity_id)
     return unless value.nil?
 
     fact_ref = per_entity ? ":#{module_name}/:#{name} (entity #{entity_id})" : ":#{module_name}/:#{name}"

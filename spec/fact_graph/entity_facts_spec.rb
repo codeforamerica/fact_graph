@@ -81,6 +81,31 @@ RSpec.describe "Entity Facts" do
     end
   end
 
+  describe "fact objects" do
+    let(:input) { {applicants: [{income: 1}, {income: 2}]} }
+
+    it "builds one Fact per definition, per-entity or not" do
+      graph = ApplicantFacts.prepare_fact_objects
+      expect(graph[:applicant_facts].values).to all(be_a(FactGraph::Fact))
+    end
+
+    it "leaves the graph's fact definitions unchanged" do
+      results
+      expect(ApplicantFacts.graph_registry.flat_map(&:keys)).not_to include(:entity_id)
+    end
+
+    it "freezes each fact definition" do
+      expect { ApplicantFacts.graph_registry.first[:entity_id] = 1 }.to raise_error(FrozenError)
+    end
+
+    it "finds per-entity facts in graph queries" do
+      expect(FactGraph::Evaluator.facts_using_input([:income], graph_class: ApplicantFacts).map(&:name)).to eq [:income]
+      expect(FactGraph::Evaluator.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts).map(&:name))
+        .to contain_exactly(:eligible, :total_applicant_income)
+      expect(FactGraph::Evaluator.facts_using_input([:income], graph_class: ApplicantFacts, module_filter: [:other])).to eq []
+    end
+  end
+
   describe "aggregate facts dependency filtering" do
     context "when all dependency facts have good values" do
       let(:input) { {applicants: [{income: 99}, {income: 101}]} }

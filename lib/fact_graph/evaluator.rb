@@ -2,24 +2,11 @@ require "active_support/core_ext/string"
 
 class FactGraph::Evaluator
   class << self
-    def call_fact(fact, input, results)
-      # Convert Fact instances to their resolved values
-      if fact.is_a? FactGraph::Fact
-        fact.call(input, results)
-      elsif fact.is_a? Hash
-        fact.each do |_entity_id, per_entity_fact|
-          per_entity_fact.call(input, results)
-        end
-      end
-    end
-
     def evaluate(input, graph_class:, module_filter: nil)
-      graph = graph_class.prepare_fact_objects(input, module_filter)
+      graph = graph_class.prepare_fact_objects(module_filter)
       results = graph.transform_values { |_| {} }
-      graph.each do |module_name, module_hash|
-        module_hash.values.each do |fact|
-          call_fact(fact, input, results)
-        end
+      graph.each_value do |module_hash|
+        module_hash.each_value { |fact| fact.call(input, results) }
       end
       deep_freeze(results)
     end
