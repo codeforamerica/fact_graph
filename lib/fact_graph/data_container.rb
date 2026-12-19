@@ -1,6 +1,5 @@
 module FactGraph
   class DataContainer
-    attr_writer :data_errors
     attr_accessor :data
 
     def initialize(data = nil, data_errors: nil)
