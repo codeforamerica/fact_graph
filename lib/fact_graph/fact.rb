@@ -169,42 +169,32 @@ class FactGraph::Fact
       return resolver
     end
 
-    evaluated_dependencies = dependency_facts.transform_values do |facts|
+    dependency_values = dependency_facts.transform_values do |facts|
       facts.transform_values { |dependency_fact| dependency_value(dependency_fact, input, results, entity_id) }
     end
+    filtered_input = filter_input(input, entity_id)
 
-    data = FactGraph::DataContainer.new(
-      {
-        dependencies: evaluated_dependencies,
-        input: filter_input(input, entity_id)
-      }
-    )
+    data_errors = collect_errors(filtered_input, dependency_values)
+    return data_errors if data_errors && !allow_unmet_dependencies
 
+    data = FactGraph::DataContainer.new({dependencies: dependency_values, input: filtered_input}, data_errors:)
+    value = data.instance_exec(&resolver)
+    forbid_nil!(value, entity_id)
+    value
+  end
+
+  # A FactGraph::Error, or nil when there are none
+  def collect_errors(filtered_input, dependency_values)
     errors = FactGraph::Error.empty
+    validate_input(filtered_input, errors)
 
-    validate_input(data.data[:input], errors)
-
-    data.data[:dependencies].each do |dependency_module_name, dependencies_in_module|
+    dependency_values.each do |dependency_module_name, dependencies_in_module|
       dependencies_in_module.each do |dependency_fact_name, dependency|
-        errors.fact_dependency_unmet[dependency_module_name] << dependency_fact_name if dependency.is_a? FactGraph::Error
+        (errors.fact_dependency_unmet[dependency_module_name] ||= []) << dependency_fact_name if dependency.is_a? FactGraph::Error
       end
     end
 
-    if errors.any?
-      data_errors = errors
-    end
-
-    resolved_errors = nil
-
-    if allow_unmet_dependencies
-      data.data_errors = data_errors
-    else
-      resolved_errors = data_errors
-    end
-
-    value = resolved_errors || data.instance_exec(&resolver)
-    forbid_nil!(value, entity_id)
-    value
+    errors if errors.any?
   end
 
   def forbid_nil!(value, entity_id)
