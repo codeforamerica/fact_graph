@@ -6,7 +6,7 @@ RSpec.describe FactGraph::Fact do
   end
 
   describe "#call" do
-    let(:graph) { ContactInfo.prepare_fact_objects(input) }
+    let(:graph) { ContactInfo.prepare_fact_objects }
 
     context "when called with structured input that contains more fields than are required by a fact" do
       let(:input) do
@@ -101,7 +101,7 @@ RSpec.describe FactGraph::Fact do
   end
 
   describe "nested input facts" do
-    let(:graph) { ContactInfo.prepare_fact_objects(input) }
+    let(:graph) { ContactInfo.prepare_fact_objects }
     let(:input) do
       {
         snail_mail_opt_in: false,
@@ -148,7 +148,7 @@ RSpec.describe FactGraph::Fact do
         end
       end
       expect {
-        graph_class.prepare_fact_objects({})
+        graph_class.prepare_fact_objects
       }.to raise_error(/has inputs or dependencies but no callable resolver/)
     end
 
@@ -160,7 +160,7 @@ RSpec.describe FactGraph::Fact do
         end
       end
       expect {
-        graph_class.prepare_fact_objects({})
+        graph_class.prepare_fact_objects
       }.to raise_error(/has inputs or dependencies but no callable resolver/)
     end
 
@@ -171,7 +171,7 @@ RSpec.describe FactGraph::Fact do
         end
       end
       expect {
-        graph_class.prepare_fact_objects({})
+        graph_class.prepare_fact_objects
       }.not_to raise_error
     end
   end
@@ -180,7 +180,7 @@ RSpec.describe FactGraph::Fact do
     let(:graph_class) { Class.new(FactGraph::Graph) }
 
     def evaluate_single_fact(module_name, fact_name, input = {})
-      graph = graph_class.prepare_fact_objects(input)
+      graph = graph_class.prepare_fact_objects
       graph[module_name][fact_name].call(input, {})
     end
 
@@ -276,7 +276,7 @@ RSpec.describe FactGraph::Fact do
 
     it "requires the key but accepts any value" do
       input = {wrapper: {anything: "some string"}}
-      graph = graph_class.prepare_fact_objects(input)
+      graph = graph_class.prepare_fact_objects
       results = {}
       graph[:unvalidated_facts][:anything].call(input, results)
       expect(results[:unvalidated_facts][:anything]).to eq "some string"
@@ -284,7 +284,7 @@ RSpec.describe FactGraph::Fact do
 
     it "flags a validation error when the required key is missing" do
       input = {wrapper: {}}
-      graph = graph_class.prepare_fact_objects(input)
+      graph = graph_class.prepare_fact_objects
       results = {}
       graph[:unvalidated_facts][:anything].call(input, results)
       expect(results[:unvalidated_facts][:anything]).to have_attributes(

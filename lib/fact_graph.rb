@@ -66,23 +66,13 @@ module FactGraph
         end
       end
 
-      def prepare_fact_objects(input, module_filter = nil)
+      # One Fact per definition, per-entity or not: a per-entity fact resolves every entity in the input itself.
+      def prepare_fact_objects(module_filter = nil)
         graph = {}
-        filter_graph(module_filter).map do |fact_kwargs|
+        filter_graph(module_filter).each do |fact_kwargs|
           fact_kwargs in {module_name:, name:}
           graph[module_name] ||= {}
-
-          if fact_kwargs.key? :per_entity
-            graph[module_name][name] = {}
-            entity_ids(input, fact_kwargs[:per_entity]).each do |entity_id|
-              fact_kwargs[:entity_id] = entity_id
-              fact = FactGraph::Fact.new(graph:, **fact_kwargs)
-              graph[module_name][name][entity_id] = fact
-            end
-          else
-            fact = FactGraph::Fact.new(graph:, **fact_kwargs)
-            graph[module_name][name] = fact
-          end
+          graph[module_name][name] = FactGraph::Fact.new(graph:, **fact_kwargs)
         end
 
         graph
