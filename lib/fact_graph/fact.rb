@@ -178,7 +178,7 @@ class FactGraph::Fact
 
     data.data[:dependencies].each do |dependency_module_name, dependencies_in_module|
       dependencies_in_module.each do |dependency_fact_name, dependency|
-        errors.fact_dependency_unmet[dependency_module_name] << dependency_fact_name if dependency.is_a? FactGraph::Error
+        (errors.fact_dependency_unmet[dependency_module_name] ||= []) << dependency_fact_name if dependency.is_a? FactGraph::Error
       end
     end
 

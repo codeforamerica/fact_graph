@@ -7,7 +7,8 @@ module FactGraph
     def self.empty
       new(
         fact_bad_inputs: {},
-        fact_dependency_unmet: Hash.new { |h, key| h[key] = [] }
+        # No default proc: results are deep-frozen, and a proc that assigns would raise on a missing key
+        fact_dependency_unmet: {}
       )
     end
 
