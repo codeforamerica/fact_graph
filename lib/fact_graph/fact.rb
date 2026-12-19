@@ -139,9 +139,10 @@ class FactGraph::Fact
   end
 
   def call(input, results)
+    # Check for a stored result rather than a truthy one, so facts that resolve to false are memoized too
     if per_entity
-      return results.dig(module_name, name, entity_id) if results.dig(module_name, name, entity_id)
-    elsif results.dig(module_name, name)
+      return results.dig(module_name, name, entity_id) if results.dig(module_name, name)&.key?(entity_id)
+    elsif results[module_name]&.key?(name)
       return results.dig(module_name, name)
     end
 
@@ -178,7 +179,7 @@ class FactGraph::Fact
 
     data.data[:dependencies].each do |dependency_module_name, dependencies_in_module|
       dependencies_in_module.each do |dependency_fact_name, dependency|
-        errors.fact_dependency_unmet[dependency_module_name] << dependency_fact_name if dependency.is_a? FactGraph::Error
+        (errors.fact_dependency_unmet[dependency_module_name] ||= []) << dependency_fact_name if dependency.is_a? FactGraph::Error
       end
     end
 

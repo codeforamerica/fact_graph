@@ -144,6 +144,41 @@ RSpec.describe FactGraph::Evaluator do
   end
 
   describe ".evaluate" do
+    context "when a fact resolves to false" do
+      it "runs its resolver once, however many facts depend on it" do
+        runs = Hash.new(0)
+        graph_class = Class.new(FactGraph::Graph) do
+          in_module :memo do
+            fact :flag do
+              proc {
+                runs[:flag] += 1
+                false
+              }
+            end
+            fact :flag_per_entity, per_entity: :items do
+              proc {
+                runs[:flag_per_entity] += 1
+                false
+              }
+            end
+            fact :first do
+              dependency :flag
+              dependency :flag_per_entity
+              proc { 1 }
+            end
+            fact :second do
+              dependency :flag
+              dependency :flag_per_entity
+              proc { 2 }
+            end
+          end
+        end
+
+        described_class.evaluate({items: [{}, {}]}, graph_class:)
+        expect(runs).to eq({flag: 1, flag_per_entity: 2})
+      end
+    end
+
     context "deep freezes results" do
       let(:input) { {scale: 5, circles: [{radius: 1}, {radius: 2}]} }
       let(:results) { described_class.evaluate(input, graph_class: MathGraph) }
@@ -167,6 +202,12 @@ RSpec.describe FactGraph::Evaluator do
         expect(error).to be_frozen
         expect(error[:fact_bad_inputs]).to be_frozen
         expect(error[:fact_dependency_unmet]).to be_frozen
+      end
+
+      it "lets callers read a module missing from a frozen error's unmet dependencies" do
+        error_results = described_class.evaluate({}, graph_class: MathGraph)
+        error = error_results[:math_facts][:squared_scale]
+        expect(error[:fact_dependency_unmet][:not_a_module]).to be_nil
       end
 
       it "freezes sets and their elements within error results" do
