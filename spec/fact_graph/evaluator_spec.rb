@@ -204,6 +204,12 @@ RSpec.describe FactGraph::Evaluator do
         expect(error[:fact_dependency_unmet]).to be_frozen
       end
 
+      it "lets callers read a module missing from a frozen error's unmet dependencies" do
+        error_results = described_class.evaluate({}, graph_class: MathGraph)
+        error = error_results[:math_facts][:squared_scale]
+        expect(error[:fact_dependency_unmet][:not_a_module]).to be_nil
+      end
+
       it "freezes sets and their elements within error results" do
         error_results = described_class.evaluate({}, graph_class: MathGraph)
         error_messages = error_results[:math_facts][:squared_scale][:fact_bad_inputs][[:scale]]
