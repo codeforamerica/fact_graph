@@ -94,6 +94,10 @@ RSpec.describe "Entity Facts" do
       expect(ApplicantFacts.graph_registry.flat_map(&:keys)).not_to include(:entity_id)
     end
 
+    it "freezes each fact definition" do
+      expect { ApplicantFacts.graph_registry.first[:entity_id] = 1 }.to raise_error(FrozenError)
+    end
+
     it "finds per-entity facts in graph queries" do
       expect(FactGraph::Evaluator.facts_using_input([:income], graph_class: ApplicantFacts).map(&:name)).to eq [:income]
       expect(FactGraph::Evaluator.facts_with_dependency(:applicant_facts, :income, graph_class: ApplicantFacts).map(&:name))

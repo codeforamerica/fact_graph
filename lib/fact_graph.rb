@@ -43,7 +43,8 @@ module FactGraph
 
       def fact(name, **kwargs, &def_proc)
         raise FactDefinitionsLockedError, "can't define #{module_name}/#{name} on #{self}: it already has subclasses" if subclasses.present?
-        self.fact_definitions = fact_definitions.merge({[module_name, name] => {module_name:, name:, def_proc:, **kwargs}}).freeze
+        # Definitions are shared by subclasses and concurrent evaluations, so each is frozen too
+        self.fact_definitions = fact_definitions.merge({[module_name, name] => {module_name:, name:, def_proc:, **kwargs}.freeze}).freeze
       end
       alias_method :constant, :fact
 
