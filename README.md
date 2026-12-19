@@ -196,7 +196,7 @@ fact :eligible, per_entity: :applicants, allow_unmet_dependencies: true do
 end
 ```
 
-`data_errors` returns a `{ fact_incomplete_definition: ... }` sentinel that downstream facts can detect.
+`data_errors` returns this fact's bad inputs and unmet dependencies (`{ fact_bad_inputs:, fact_dependency_unmet: }`), so downstream facts can detect them. If the fact has no errors, it returns the symbol `:fact_incomplete_definition` instead.
 
 #### A fact must never resolve to `nil`
 
